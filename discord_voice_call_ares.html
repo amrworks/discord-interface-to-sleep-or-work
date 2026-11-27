@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord | @Ares</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font for crisp Discord-like typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            discord: {
+              rail: '#1e1f22',
+              sidebar: '#2b2d31',
+              panel: '#232428',
+              main: '#313338',
+              stage: '#0b0c0e',
+              tile: '#1e1f22',
+              input: '#383a40',
+              hover: '#35373c',
+              selected: '#404249',
+              green: '#23a559',
+              red: '#da373c',
+              blurple: '#5865f2',
+              yellow: '#f0b232',
+              offline: '#80848e',
+              text: '#dbdee1',
+              muted: '#949ba4',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars matching Discord Dark Mode */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #2b2d31;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1a1b1e;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #111214;
+    }
+
+    /* Smooth speaking ring transitions */
+    .speaking-ring {
+      box-shadow: 0 0 0 3px #23a559, 0 0 18px rgba(35, 165, 89, 0.35);
+      transition: box-shadow 180ms ease-out;
+    }
+    .speaking-ring-soft {
+      box-shadow: 0 0 0 2.5px rgba(35, 165, 89, 0.72), 0 0 12px rgba(35, 165, 89, 0.2);
+      transition: box-shadow 260ms ease-out;
+    }
+    .speaking-ring-idle {
+      box-shadow: 0 0 0 0px rgba(35, 165, 89, 0);
+      transition: box-shadow 350ms ease-out;
+    }
+
+    /* Custom range slider for Discord-style audio controls */
+    input[type="range"].discord-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #4e5058;
+      outline: none;
+    }
+    input[type="range"].discord-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].discord-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].discord-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 9999px;
+      background: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Night mode dimming overlay */
+    #nightDimOverlay {
+      transition: opacity 700ms ease;
+    }
+  </style>
+</head>
+
+<body class="bg-discord-main text-discord-text font-sans antialiased overflow-hidden select-none h-[100dvh] w-screen flex">
+
+  <!-- =========================================================
+       NIGHT MODE / SLEEP DIMMING OVERLAY (non-blocking)
+       ========================================================= -->
+  <div id="nightDimOverlay" class="fixed inset-0 bg-black pointer-events-none z-50 opacity-0"></div>
+
+  <!-- Floating subtle "Wake / Brighten" pill shown only when heavily dimmed -->
+  <button
+    id="quickBrightenBtn"
+    class="hidden fixed top-3 right-3 z-[60] bg-discord-panel/90 hover:bg-discord-hover text-discord-muted hover:text-white text-xs px-3 py-1.5 rounded-full border border-white/10 shadow-lg backdrop-blur-sm transition flex items-center gap-1.5"
+    title="Turn off Night Dim"
+  >
+    <svg class="w-3.5 h-3.5 text-indigo-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+    </svg>
+    <span>Brighten</span>
+  </button>
+
+  <!-- =========================================================
+       TOAST NOTIFICATION (Replaces alert())
+       ========================================================= -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- =========================================================
+       MOBILE SIDEBAR BACKDROP
+       ========================================================= -->
+  <div id="mobileBackdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden transition-opacity"></div>
+
+  <!-- =========================================================
+       1. LEFT SERVER RAIL (Hidden on small mobile screens)
+       ========================================================= -->
+  <aside class="hidden md:flex flex-col items-center w-[72px] shrink-0 bg-discord-rail py-3 gap-2 overflow-y-auto z-20">
+    <!-- Active Direct Messages Home Icon -->
+    <div class="relative flex items-center justify-center w-full group">
+      <!-- Active white pill -->
+      <span class="absolute left-0 w-1 h-10 bg-white rounded-r-full"></span>
+      <button
+        class="w-12 h-12 rounded-2xl bg-discord-blurple flex items-center justify-center text-white shadow-md transition-all"
+        title="Direct Messages"
+      >
+        <!-- Discord Clyde SVG -->
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 127.14 96.36">
+          <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Subtle Separator -->
+    <div class="w-8 h-[2px] bg-[#35363c] rounded-full my-0.5"></div>
+
+    <!-- Subtle Dark Placeholder Server Icons -->
+    <button class="w-12 h-12 rounded-[24px] hover:rounded-2xl bg-discord-main hover:bg-discord-blurple text-discord-text hover:text-white flex items-center justify-center text-sm font-semibold transition-all duration-200" title="Late Night Lounge" onclick="showToast('Staying in your call with Ares')">
+      LN
+    </button>
+    <button class="w-12 h-12 rounded-[24px] hover:rounded-2xl bg-discord-main hover:bg-[#23a559] text-discord-muted hover:text-white flex items-center justify-center transition-all duration-200" title="Study & Chill" onclick="showToast('Staying in your call with Ares')">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+      </svg>
+    </button>
+    <button class="w-12 h-12 rounded-[24px] hover:rounded-2xl bg-discord-main hover:bg-discord-green text-discord-green hover:text-white flex items-center justify-center transition-all duration-200" title="Add a Server" onclick="showToast('Direct Messages active')">
+      <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+    </button>
+  </aside>
+
+  <!-- =========================================================
+       2. DM SIDEBAR (Collapsible Drawer on Mobile, Fixed on Desktop)
+       ========================================================= -->
+  <aside
+    id="dmSidebar"
+    class="fixed lg:static inset-y-0 left-0 z-40 w-64 lg:w-60 shrink-0 bg-discord-sidebar flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none"
+  >
+    <!-- Top Search + DM List -->
+    <div class="flex flex-col flex-1 min-h-0">
+      <!-- "Find or start a conversation" Header -->
+      <div class="h-12 px-2.5 flex items-center border-b border-[#1f2023] shrink-0">
+        <button
+          class="w-full h-7 px-2 bg-discord-rail text-discord-muted text-[13px] text-left rounded-[4px] hover:text-discord-text transition truncate"
+          onclick="showToast('Currently in call with Ares')"
+        >
+          Find or start a conversation
+        </button>
+      </div>
+
+      <!-- Navigation & Direct Messages -->
+      <div class="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
+        <!-- Friends button -->
+        <button class="w-full flex items-center gap-3 px-2.5 py-2 rounded-[4px] text-discord-muted hover:bg-discord-hover hover:text-discord-text transition text-sm font-medium" onclick="showToast('1 friend online — Ares')">
+          <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M13 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM3 5v-.75C3 3.56 3.56 3 4.25 3s1.24.56 1.33 1.25C6.12 8.65 9.46 12 13 12h1a8 8 0 0 1 8 8 2 2 0 0 1-2 2 .21.21 0 0 1-.2-.15 7.65 7.65 0 0 0-1.32-2.3c-.15-.2-.42-.06-.39.17l.25 2c.02.15-.1.28-.25.28H9a2 2 0 0 1-2-2v-2.22c0-1.57-.67-3.05-1.53-4.37A15.85 15.85 0 0 1 3 5Z"/>
+          </svg>
+          <span>Friends</span>
+        </button>
+
+        <!-- Direct Messages Section Header -->
+        <div class="flex items-center justify-between px-2 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-discord-muted">
+          <span>Direct Messages</span>
+          <span class="text-base leading-none hover:text-white cursor-pointer" title="Create DM">+</span>
+        </div>
+
+        <!-- Active DM: Ares -->
+        <button
+          id="dmAresItem"
+          class="w-full flex items-center justify-between px-2 py-1.5 rounded-[4px] bg-discord-selected text-white transition group"
+          onclick="closeMobileSidebar()"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- Ares PFP with Online Dot -->
+            <div class="relative w-8 h-8 shrink-0">
+              <img
+                src="image_dc81b7.png"
+                alt="Ares"
+                class="w-8 h-8 rounded-full object-cover bg-discord-rail"
+                onerror="this.onerror=null; this.src='https://placehold.co/128x128/2b2d31/e5e7eb?text=A';"
+              />
+              <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-discord-green border-[2.5px] border-discord-selected"></span>
+            </div>
+            <div class="truncate text-left">
+              <div class="text-[14px] font-medium leading-tight truncate">Ares</div>
+              <div id="sidebarCallSubtext" class="text-[11px] text-discord-green leading-tight truncate">In Voice Call</div>
+            </div>
+          </div>
+          <!-- Active Call Speaker Icon -->
+          <div id="sidebarCallIcon" class="text-discord-text shrink-0 pr-0.5" title="In voice call">
+            <svg class="w-4 h-4 text-discord-green" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M11.383 3.07904C11.009 2.92504 10.579 3.01004 10.293 3.29604L6 8.00204H3C2.45 8.00204 2 8.45304 2 9.00204V15.002C2 15.552 2.45 16.002 3 16.002H6L10.293 20.71C10.579 20.996 11.009 21.082 11.383 20.927C11.757 20.772 12 20.407 12 20.002V4.00204C12 3.59904 11.757 3.23204 11.383 3.07904ZM14 5.00195V7.00195C16.757 7.00195 19 9.24595 19 12.002C19 14.759 16.757 17.002 14 17.002V19.002C17.86 19.002 21 15.863 21 12.002C21 8.14295 17.86 5.00195 14 5.00195ZM14 9.00195C15.654 9.00195 17 10.349 17 12.002C17 13.657 15.654 15.002 14 15.002V13.002C14.551 13.002 15 12.553 15 12.002C15 11.451 14.551 11.002 14 11.002V9.00195Z"/>
+            </svg>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Sidebar Stack: Voice Connected Strip + User Status Bar -->
+    <div class="shrink-0 bg-discord-panel">
+      <!-- Voice Connected Green Status Strip -->
+      <div id="voiceConnectedStrip" class="px-3 py-2 border-b border-[#1e1f22] flex items-center justify-between">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <!-- Green signal bars icon -->
+            <svg class="w-4 h-4 text-discord-green shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="3" y="14" width="3" height="6" rx="1" />
+              <rect x="8.5" y="10" width="3" height="10" rx="1" />
+              <rect x="14" y="6" width="3" height="14" rx="1" />
+              <rect x="19.5" y="3" width="2.5" height="17" rx="1" opacity="0.45" />
+            </svg>
+            <span class="text-[13px] font-semibold text-discord-green leading-tight">Voice Connected</span>
+          </div>
+          <div class="text-[11px] text-discord-muted truncate mt-0.5 pl-0.5">Ares / Direct Message</div>
+        </div>
+
+        <!-- Hang Up Button -->
+        <button
+          id="sidebarDisconnectBtn"
+          class="p-1.5 rounded-[4px] text-discord-muted hover:text-white hover:bg-discord-hover transition"
+          title="Disconnect"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Logged-in User Status Bar (alim) -->
+      <div class="h-[52px] px-2 flex items-center justify-between gap-1">
+        <!-- Clickable Profile & Status Toggle -->
+        <button
+          id="userStatusBtn"
+          class="flex items-center gap-2 px-1 py-1 rounded-[4px] hover:bg-discord-hover transition min-w-0 flex-1 text-left"
+          title="Click to toggle status"
+        >
+          <!-- alim Green Discord Clyde Avatar + Status Badge -->
+          <div class="relative w-8 h-8 shrink-0">
+            <div class="w-8 h-8 rounded-full bg-discord-green flex items-center justify-center text-white">
+              <svg class="w-5 h-5 fill-current" viewBox="0 0 127.14 96.36">
+                <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+              </svg>
+            </div>
+            <!-- Status badge (starts as Invisible grey ring matching image_dcd394.png) -->
+            <span id="alimStatusBadge" class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-discord-panel flex items-center justify-center">
+              <span id="alimStatusDot" class="w-2.5 h-2.5 rounded-full border-[2.5px] border-discord-offline bg-discord-panel"></span>
+            </span>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[13px] font-semibold text-white leading-tight truncate">alim</div>
+            <div id="alimStatusLabel" class="text-[11px] text-discord-muted leading-tight truncate">Invisible</div>
+          </div>
+        </button>
+
+        <!-- Sidebar Mic / Deafen / Sleep Settings Buttons -->
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button
+            id="sidebarMuteBtn"
+            class="w-8 h-8 rounded-[4px] flex items-center justify-center text-discord-muted hover:text-white hover:bg-discord-hover transition"
+            title="Mute / Unmute"
+          >
+            <!-- Icon dynamically updated -->
+          </button>
+          <button
+            id="sidebarDeafenBtn"
+            class="w-8 h-8 rounded-[4px] flex items-center justify-center text-discord-muted hover:text-white hover:bg-discord-hover transition"
+            title="Deafen"
+          >
+            <!-- Icon dynamically updated -->
+          </button>
+          <button
+            id="sidebarSettingsBtn"
+            class="w-8 h-8 rounded-[4px] flex items-center justify-center text-discord-muted hover:text-white hover:bg-discord-hover transition"
+            title="Call Audio & Sleep Settings"
+          >
+            <svg class="w-[18px] h-[18px]" fill="currentColor" viewBox="0 0 24 24">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M19.738 10H22V14H19.739C19.498 14.931 19.1 15.798 18.565 16.564L20 18L18 20L16.565 18.564C15.797 19.099 14.932 19.498 14 19.738V22H10V19.738C9.069 19.498 8.203 19.099 7.436 18.564L6 20L4 18L5.436 16.564C4.901 15.799 4.502 14.932 4.262 14H2V10H4.262C4.502 9.068 4.9 8.202 5.436 7.436L4 6L6 4L7.436 5.436C8.202 4.9 9.068 4.502 10 4.262V2H14V4.261C14.932 4.502 15.797 4.9 16.565 5.435L18 3.999L20 5.999L18.564 7.436C19.099 8.202 19.498 9.069 19.738 10ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       MAIN CONTENT AREA (Voice Call Stage + DM Chat)
+       ========================================================= -->
+  <main class="flex-1 flex flex-col min-w-0 h-full bg-discord-main relative">
+
+    <!-- =======================================================
+         3. MAIN VOICE CALL STAGE
+         ======================================================= -->
+    <section
+      id="voiceStage"
+      class="bg-discord-stage relative flex flex-col justify-between transition-all duration-300 shrink-0 h-[56%] sm:h-[58%] border-b border-[#1e1f22]"
+    >
+      <!-- Top Voice Bar -->
+      <header class="h-12 px-3 sm:px-4 flex items-center justify-between z-10 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Mobile Sidebar Toggle -->
+          <button
+            id="mobileMenuBtn"
+            class="lg:hidden p-1.5 -ml-1 rounded-md text-discord-muted hover:text-white hover:bg-white/10 transition"
+            aria-label="Open sidebar"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <!-- @ Ares Title -->
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-discord-muted text-lg font-semibold leading-none">@</span>
+            <h1 class="text-white font-semibold text-[15px] truncate">Ares</h1>
+          </div>
+
+          <!-- Live Call Timer Badge -->
+          <div id="callTimerPill" class="flex items-center gap-1.5 bg-white/[0.06] px-2.5 py-0.5 rounded-full text-xs font-mono text-discord-text">
+            <span class="w-1.5 h-1.5 rounded-full bg-discord-green animate-pulse"></span>
+            <span id="callTimer">00:00</span>
+          </div>
+
+          <!-- Active Sleep Timer Pill (visible when sleep timer is set) -->
+          <div id="sleepTimerBadge" class="hidden items-center gap-1 bg-indigo-500/20 text-indigo-300 border border-indigo-400/20 px-2 py-0.5 rounded-full text-[11px] font-medium">
+            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span id="sleepTimerDisplay">30:00</span>
+          </div>
+        </div>
+
+        <!-- Right Header Controls: Night Mode + Fullscreen Toggle -->
+        <div class="flex items-center gap-1.5">
+          <button
+            id="headerDimBtn"
+            class="p-2 rounded-lg text-discord-muted hover:text-white hover:bg-white/10 transition"
+            title="Toggle Night Mode Dim"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+
+          <button
+            id="toggleFullscreenStageBtn"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-discord-muted hover:text-white hover:bg-white/10 transition"
+            title="Toggle Fullscreen Call / Split Chat"
+          >
+            <svg id="fullscreenIconExpand" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+            <svg id="fullscreenIconCollapse" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+            </svg>
+            <span class="hidden sm:inline" id="fullscreenBtnLabel">Focus Call</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Subtle First-Load Audio Prompt (handles browser autoplay policy smoothly) -->
+      <div id="audioEnableBanner" class="absolute top-12 left-1/2 -translate-x-1/2 z-20 mt-1">
+        <button
+          id="enableAudioQuickBtn"
+          class="flex items-center gap-2 bg-[#1e1f22]/95 hover:bg-[#2b2d31] text-discord-text text-xs px-3.5 py-1.5 rounded-full border border-discord-green/35 shadow-lg backdrop-blur-md transition group"
+        >
+          <span class="w-2 h-2 rounded-full bg-discord-green animate-ping"></span>
+          <span>Click to enable cozy call audio</span>
+        </button>
+      </div>
+
+      <!-- Participant Tiles Grid -->
+      <div class="flex-1 flex items-center justify-center px-3 sm:px-6 py-2 min-h-0">
+        <div class="w-full max-w-3xl h-full max-h-[300px] sm:max-h-[340px] grid grid-cols-2 gap-3 sm:gap-4 items-center">
+
+          <!-- PARTICIPANT 1: ARES -->
+          <div
+            id="aresTile"
+            class="relative h-full min-h-[150px] bg-discord-tile rounded-xl flex flex-col items-center justify-center border border-white/[0.04] overflow-hidden transition-all"
+          >
+            <!-- Subtle warm ambient radial glow behind Ares when audio is active -->
+            <div id="aresAmbientGlow" class="absolute inset-0 bg-radial opacity-0 transition-opacity duration-700 pointer-events-none" style="background: radial-gradient(circle at center, rgba(35,165,89,0.08) 0%, transparent 70%);"></div>
+
+            <!-- Ares Circular Avatar -->
+            <div id="aresAvatarRing" class="relative rounded-full p-0.5 speaking-ring-idle">
+              <img
+                src="image_dc81b7.png"
+                alt="Ares"
+                class="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full object-cover bg-discord-panel shadow-xl"
+                onerror="this.onerror=null; this.src='https://placehold.co/256x256/2b2d31/e5e7eb?text=Ares';"
+              />
+            </div>
+
+            <!-- Name Pill (Bottom Left) -->
+            <div class="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-md text-xs font-medium text-white">
+              <span>Ares</span>
+              <!-- Subtle unmuted mic wave indicator -->
+              <svg id="aresMicIndicator" class="w-3.5 h-3.5 text-discord-green opacity-80 transition-opacity" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3z" />
+                <path d="M19 10v1a7 7 0 01-14 0v-1a1 1 0 112 0v1a5 5 0 0010 0v-1a1 1 0 112 0z" />
+                <path d="M12 19a1 1 0 011 1v2a1 1 0 11-2 0v-2a1 1 0 011-1z" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- PARTICIPANT 2: ALIM (Logged-in user) -->
+          <div
+            id="alimTile"
+            class="relative h-full min-h-[150px] bg-discord-tile rounded-xl flex flex-col items-center justify-center border border-white/[0.04] overflow-hidden transition-all"
+          >
+            <!-- alim Circular Default Green Discord Avatar -->
+            <div id="alimAvatarRing" class="relative rounded-full p-0.5 speaking-ring-idle">
+              <div class="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-discord-green flex items-center justify-center text-white shadow-xl">
+                <svg class="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 fill-current" viewBox="0 0 127.14 96.36">
+                  <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Name Pill (Bottom Left) -->
+            <div class="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-md text-xs font-medium text-white">
+              <span>alim</span>
+            </div>
+
+            <!-- Muted / Deafened Corner Badge (Bottom Right) -->
+            <div id="alimTileStatusBadge" class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/65 flex items-center justify-center text-discord-red transition">
+              <!-- Dynamically updated -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Floating Bottom Call Control Bar -->
+      <div class="pb-3.5 pt-1 px-3 flex items-center justify-center gap-2.5 sm:gap-3.5 z-10 shrink-0">
+        <!-- Camera (Off) -->
+        <button
+          id="ctrlCameraBtn"
+          class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-discord-muted hover:text-white flex items-center justify-center transition shadow-md"
+          title="Turn On Camera (Unavailable)"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18" />
+          </svg>
+        </button>
+
+        <!-- Screen Share -->
+        <button
+          id="ctrlScreenBtn"
+          class="hidden xs:flex sm:flex w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-discord-text hover:text-white flex items-center justify-center transition shadow-md"
+          title="Share Your Screen"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </button>
+
+        <!-- Microphone Mute / Unmute -->
+        <button
+          id="ctrlMuteBtn"
+          class="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition shadow-md"
+          title="Mute / Unmute"
+        >
+          <!-- Dynamically styled & icon swapped -->
+        </button>
+
+        <!-- Deafen -->
+        <button
+          id="ctrlDeafenBtn"
+          class="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition shadow-md"
+          title="Deafen"
+        >
+          <!-- Dynamically styled & icon swapped -->
+        </button>
+
+        <!-- Ambient Call Audio & Sleep Settings -->
+        <button
+          id="ctrlSleepAudioBtn"
+          class="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-indigo-300 hover:text-white flex items-center justify-center transition shadow-md"
+          title="Call Audio & Sleep Settings"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+          <!-- Active indicator dot -->
+          <span id="audioActiveDot" class="hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-discord-green border-2 border-discord-stage"></span>
+        </button>
+
+        <!-- Red Disconnect Button -->
+        <button
+          id="ctrlDisconnectBtn"
+          class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-discord-red hover:bg-[#b52c30] text-white flex items-center justify-center transition shadow-md"
+          title="Disconnect"
+        >
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 01-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 00-2.67-1.85.996.996 0 01-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- CALL ENDED OVERLAY (Shown when Disconnect is clicked) -->
+      <div
+        id="callEndedOverlay"
+        class="hidden absolute inset-0 bg-[#0b0c0e]/95 backdrop-blur-sm z-30 flex flex-col items-center justify-center text-center p-6"
+      >
+        <div class="relative mb-4">
+          <img
+            src="image_dc81b7.png"
+            alt="Ares"
+            class="w-20 h-20 rounded-full object-cover opacity-75 grayscale-[25%]"
+            onerror="this.onerror=null; this.src='https://placehold.co/256x256/2b2d31/e5e7eb?text=Ares';"
+          />
+        </div>
+        <h2 class="text-white text-lg font-semibold">Call Ended</h2>
+        <p class="text-discord-muted text-sm mt-1 mb-5">
+          Disconnected from <span class="text-discord-text font-medium">Ares</span> · <span id="endedDurationText" class="font-mono">00:00</span>
+        </p>
+        <button
+          id="rejoinCallBtn"
+          class="px-5 py-2.5 rounded-full bg-discord-green hover:bg-[#1d8b4a] text-white font-medium text-sm flex items-center gap-2 shadow-lg transition"
+        >
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 00-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/>
+          </svg>
+          <span>Rejoin Call</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         5. DM CHAT AREA (Split View Below Voice Stage)
+         ======================================================= -->
+    <section id="chatSection" class="flex-1 flex flex-col min-h-0 bg-discord-main">
+      <!-- Scrollable Messages List -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 select-text">
+        <!-- Date Divider -->
+        <div class="flex items-center gap-3 my-1">
+          <div class="flex-1 h-px bg-[#3f4147]"></div>
+          <span class="text-[11px] font-semibold text-discord-muted">Tonight</span>
+          <div class="flex-1 h-px bg-[#3f4147]"></div>
+        </div>
+
+        <!-- Initial Message Group from Ares -->
+        <div class="flex items-start gap-3.5 group hover:bg-[#2e3035]/60 -mx-4 px-4 py-1 transition-colors">
+          <img
+            src="image_dc81b7.png"
+            alt="Ares"
+            class="w-10 h-10 rounded-full object-cover shrink-0 mt-0.5 bg-discord-rail"
+            onerror="this.onerror=null; this.src='https://placehold.co/128x128/2b2d31/e5e7eb?text=A';"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline gap-2">
+              <span class="font-medium text-white text-[15px] hover:underline cursor-pointer">Ares</span>
+              <span class="text-[11px] text-discord-muted">Today at 11:48 PM</span>
+            </div>
+            <p class="text-discord-text text-[15px] leading-snug mt-0.5">leaving the call on so you can sleep</p>
+            <p class="text-discord-text text-[15px] leading-snug mt-1">gn</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Message Input Box -->
+      <form id="chatForm" class="px-4 pb-4 pt-1 shrink-0">
+        <div class="flex items-center gap-2 bg-discord-input rounded-lg px-3.5 py-2.5 shadow-inner">
+          <button
+            type="button"
+            class="w-6 h-6 rounded-full bg-discord-muted/80 hover:bg-white text-discord-input flex items-center justify-center shrink-0 transition"
+            title="Attach"
+            onclick="showToast('Sweet dreams — call stays active')"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
+            </svg>
+          </button>
+
+          <input
+            id="chatInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Message @Ares"
+            class="flex-1 bg-transparent text-discord-text placeholder-discord-muted text-[15px] focus:outline-none min-w-0"
+          />
+
+          <button
+            type="submit"
+            class="text-discord-muted hover:text-white p-1 rounded transition shrink-0"
+            title="Send message"
+          >
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- =======================================================
+         4. CALL AUDIO & SLEEP SETTINGS POPOVER MODAL
+         ======================================================= -->
+    <div
+      id="sleepAudioModal"
+      class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[2px]"
+    >
+      <div class="w-full max-w-md bg-discord-sidebar border border-white/10 rounded-2xl shadow-2xl overflow-hidden text-discord-text">
+        <!-- Modal Header -->
+        <div class="px-5 py-4 bg-discord-panel border-b border-white/[0.06] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-white font-semibold text-sm leading-tight">Call Audio &amp; Sleep</h3>
+              <p class="text-[11px] text-discord-muted">Soft background presence while on call with Ares</p>
+            </div>
+          </div>
+          <button id="closeSleepModalBtn" class="p-1.5 rounded-lg text-discord-muted hover:text-white hover:bg-discord-hover transition">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+          <!-- Sound Layers -->
+          <div class="space-y-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-discord-muted">On-Call Ambience</div>
+
+            <!-- Quiet Room Tone -->
+            <label class="flex items-center justify-between p-3 rounded-xl bg-discord-panel/80 hover:bg-discord-hover/70 border border-white/[0.04] cursor-pointer transition">
+              <div class="pr-3">
+                <div class="text-sm font-medium text-white">Quiet Room Tone</div>
+                <div class="text-xs text-discord-muted">Warm, gentle open-mic silence</div>
+              </div>
+              <input id="toggleRoomTone" type="checkbox" checked class="w-4 h-4 accent-[#23a559] rounded cursor-pointer" />
+            </label>
+
+            <!-- Soft Rain -->
+            <label class="flex items-center justify-between p-3 rounded-xl bg-discord-panel/80 hover:bg-discord-hover/70 border border-white/[0.04] cursor-pointer transition">
+              <div class="pr-3">
+                <div class="text-sm font-medium text-white">Soft Rain</div>
+                <div class="text-xs text-discord-muted">Distant rain outside the window</div>
+              </div>
+              <input id="toggleRain" type="checkbox" class="w-4 h-4 accent-[#23a559] rounded cursor-pointer" />
+            </label>
+
+            <!-- Occasional Soft Typing -->
+            <label class="flex items-center justify-between p-3 rounded-xl bg-discord-panel/80 hover:bg-discord-hover/70 border border-white/[0.04] cursor-pointer transition">
+              <div class="pr-3">
+                <div class="text-sm font-medium text-white">Occasional Soft Typing</div>
+                <div class="text-xs text-discord-muted">Muffled distant keyboard clicks every now &amp; then</div>
+              </div>
+              <input id="toggleTyping" type="checkbox" checked class="w-4 h-4 accent-[#23a559] rounded cursor-pointer" />
+            </label>
+          </div>
+
+          <!-- Master Volume -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold uppercase tracking-wider text-discord-muted">Call Volume</span>
+              <span id="volumeValueLabel" class="font-mono text-discord-text">45%</span>
+            </div>
+            <input id="masterVolumeSlider" type="range" min="0" max="100" value="45" class="w-full discord-slider" />
+          </div>
+
+          <!-- Sleep Timer -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold uppercase tracking-wider text-discord-muted">Sleep Timer</span>
+              <span id="modalSleepStatus" class="text-indigo-300 font-medium">Off</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="sleepTimerButtons">
+              <button data-mins="0" class="sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-blurple text-white transition">Off</button>
+              <button data-mins="15" class="sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-panel hover:bg-discord-hover text-discord-text transition">15m</button>
+              <button data-mins="30" class="sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-panel hover:bg-discord-hover text-discord-text transition">30m</button>
+              <button data-mins="45" class="sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-panel hover:bg-discord-hover text-discord-text transition">45m</button>
+              <button data-mins="60" class="sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-panel hover:bg-discord-hover text-discord-text transition">60m</button>
+            </div>
+            <p class="text-[11px] text-discord-muted">Audio gently fades out and screen dims when timer finishes.</p>
+          </div>
+
+          <!-- Night Mode Dim Toggle -->
+          <label class="flex items-center justify-between p-3 rounded-xl bg-discord-panel/80 border border-white/[0.04] cursor-pointer">
+            <div>
+              <div class="text-sm font-medium text-white">Dim Screen / Night Mode</div>
+              <div class="text-xs text-discord-muted">Lowers screen glare for sleeping</div>
+            </div>
+            <input id="toggleNightDim" type="checkbox" class="w-4 h-4 accent-[#5865f2] rounded cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-5 py-3 bg-discord-panel border-t border-white/[0.06] flex items-center justify-between">
+          <button
+            id="audioPowerBtn"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-discord-green hover:bg-[#1d8b4a] text-white transition"
+          >
+            Start Call Audio
+          </button>
+          <button
+            id="doneSleepModalBtn"
+            class="px-4 py-2 rounded-lg text-xs font-medium bg-discord-hover hover:bg-discord-selected text-white transition"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- =========================================================
+       APPLICATION LOGIC & WEB AUDIO SLEEP ENGINE
+       ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------
+         STATE
+         --------------------------------------------------------- */
+      const state = {
+        callActive: true,
+        callSeconds: 0,
+        isMuted: true,        // alim starts muted for cozy sleeping
+        isDeafened: false,
+        isFullscreenStage: false,
+        isNightDim: false,
+        statusIndex: 0,       // 0: Invisible, 1: Online, 2: Idle, 3: DND
+        audioEnabled: false,
+        roomToneOn: true,
+        rainOn: false,
+        typingOn: true,
+        volume: 0.45,
+        sleepTimerRemaining: 0, // seconds
+        sleepTimerTotal: 0,
+      };
+
+      const statuses = [
+        { name: 'Invisible', badgeClass: 'border-[2.5px] border-[#80848e] bg-discord-panel' },
+        { name: 'Online', badgeClass: 'bg-[#23a559]' },
+        { name: 'Idle', badgeClass: 'bg-[#f0b232]' },
+        { name: 'Do Not Disturb', badgeClass: 'bg-[#da373c]' },
+      ];
+
+      /* ---------------------------------------------------------
+         DOM REFERENCES
+         --------------------------------------------------------- */
+      const els = {
+        mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+        mobileBackdrop: document.getElementById('mobileBackdrop'),
+        dmSidebar: document.getElementById('dmSidebar'),
+        voiceStage: document.getElementById('voiceStage'),
+        chatSection: document.getElementById('chatSection'),
+        callTimer: document.getElementById('callTimer'),
+        callTimerPill: document.getElementById('callTimerPill'),
+        endedDurationText: document.getElementById('endedDurationText'),
+        callEndedOverlay: document.getElementById('callEndedOverlay'),
+        rejoinCallBtn: document.getElementById('rejoinCallBtn'),
+        voiceConnectedStrip: document.getElementById('voiceConnectedStrip'),
+        sidebarCallSubtext: document.getElementById('sidebarCallSubtext'),
+        sidebarCallIcon: document.getElementById('sidebarCallIcon'),
+
+        // Controls
+        ctrlMuteBtn: document.getElementById('ctrlMuteBtn'),
+        ctrlDeafenBtn: document.getElementById('ctrlDeafenBtn'),
+        ctrlCameraBtn: document.getElementById('ctrlCameraBtn'),
+        ctrlScreenBtn: document.getElementById('ctrlScreenBtn'),
+        ctrlSleepAudioBtn: document.getElementById('ctrlSleepAudioBtn'),
+        ctrlDisconnectBtn: document.getElementById('ctrlDisconnectBtn'),
+        sidebarMuteBtn: document.getElementById('sidebarMuteBtn'),
+        sidebarDeafenBtn: document.getElementById('sidebarDeafenBtn'),
+        sidebarSettingsBtn: document.getElementById('sidebarSettingsBtn'),
+        sidebarDisconnectBtn: document.getElementById('sidebarDisconnectBtn'),
+        toggleFullscreenStageBtn: document.getElementById('toggleFullscreenStageBtn'),
+        fullscreenIconExpand: document.getElementById('fullscreenIconExpand'),
+        fullscreenIconCollapse: document.getElementById('fullscreenIconCollapse'),
+        fullscreenBtnLabel: document.getElementById('fullscreenBtnLabel'),
+
+        // Participants
+        aresAvatarRing: document.getElementById('aresAvatarRing'),
+        aresAmbientGlow: document.getElementById('aresAmbientGlow'),
+        alimAvatarRing: document.getElementById('alimAvatarRing'),
+        alimTileStatusBadge: document.getElementById('alimTileStatusBadge'),
+
+        // User status
+        userStatusBtn: document.getElementById('userStatusBtn'),
+        alimStatusDot: document.getElementById('alimStatusDot'),
+        alimStatusLabel: document.getElementById('alimStatusLabel'),
+
+        // Audio & Sleep Modal
+        audioEnableBanner: document.getElementById('audioEnableBanner'),
+        enableAudioQuickBtn: document.getElementById('enableAudioQuickBtn'),
+        audioActiveDot: document.getElementById('audioActiveDot'),
+        sleepAudioModal: document.getElementById('sleepAudioModal'),
+        closeSleepModalBtn: document.getElementById('closeSleepModalBtn'),
+        doneSleepModalBtn: document.getElementById('doneSleepModalBtn'),
+        toggleRoomTone: document.getElementById('toggleRoomTone'),
+        toggleRain: document.getElementById('toggleRain'),
+        toggleTyping: document.getElementById('toggleTyping'),
+        masterVolumeSlider: document.getElementById('masterVolumeSlider'),
+        volumeValueLabel: document.getElementById('volumeValueLabel'),
+        audioPowerBtn: document.getElementById('audioPowerBtn'),
+        sleepTimerButtons: document.querySelectorAll('.sleep-timer-opt'),
+        modalSleepStatus: document.getElementById('modalSleepStatus'),
+        sleepTimerBadge: document.getElementById('sleepTimerBadge'),
+        sleepTimerDisplay: document.getElementById('sleepTimerDisplay'),
+
+        // Night Dim
+        toggleNightDim: document.getElementById('toggleNightDim'),
+        headerDimBtn: document.getElementById('headerDimBtn'),
+        nightDimOverlay: document.getElementById('nightDimOverlay'),
+        quickBrightenBtn: document.getElementById('quickBrightenBtn'),
+
+        // Chat
+        chatForm: document.getElementById('chatForm'),
+        chatInput: document.getElementById('chatInput'),
+        chatMessages: document.getElementById('chatMessages'),
+        toastContainer: document.getElementById('toastContainer'),
+      };
+
+      /* ---------------------------------------------------------
+         SVG ICON HELPERS
+         --------------------------------------------------------- */
+      const ICONS = {
+        micOn: `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3z"/><path d="M19 10v1a7 7 0 01-14 0v-1a1 1 0 112 0v1a5 5 0 0010 0v-1a1 1 0 112 0z"/><path d="M12 19a1 1 0 011 1v2a1 1 0 11-2 0v-2a1 1 0 011-1z"/></svg>`,
+        micOff: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18" class="text-discord-red"/></svg>`,
+        micOffSmall: `<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18"/></svg>`,
+        deafenOff: `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-9 9v7a2 2 0 002 2h2a2 2 0 002-2v-4a2 2 0 00-2-2H5v-1a7 7 0 0114 0v1h-2a2 2 0 00-2 2v4a2 2 0 002 2h2a2 2 0 002-2v-7a9 9 0 00-9-9z"/></svg>`,
+        deafenOn: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 18v-6a9 9 0 0118 0v6"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3v5zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3v5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18" class="text-discord-red"/></svg>`,
+        deafenOnSmall: `<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 18v-6a9 9 0 0118 0v6M3 3l18 18"/></svg>`,
+      };
+
+      /* ---------------------------------------------------------
+         TOAST HELPER (No alert())
+         --------------------------------------------------------- */
+      window.showToast = function (message) {
+        const toast = document.createElement('div');
+        toast.className = 'bg-discord-panel/95 text-white text-xs font-medium px-3.5 py-2 rounded-lg border border-white/10 shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-1';
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-1');
+        });
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-1');
+          setTimeout(() => toast.remove(), 300);
+        }, 2300);
+      };
+
+      /* ---------------------------------------------------------
+         WEB AUDIO API SLEEP SOUNDSCAPE ENGINE
+         --------------------------------------------------------- */
+      const AudioEngine = {
+        ctx: null,
+        masterGain: null,
+        roomGain: null,
+        rainGain: null,
+        typingTimeout: null,
+        ambientPulseInterval: null,
+        isRunning: false,
+
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+
+          // Master output gain
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+
+          // 1. Quiet Room Tone (Warm filtered brown noise)
+          const brownBuffer = this.createBrownNoiseBuffer(4);
+          const roomSource = this.ctx.createBufferSource();
+          roomSource.buffer = brownBuffer;
+          roomSource.loop = true;
+
+          const roomLowpass = this.ctx.createBiquadFilter();
+          roomLowpass.type = 'lowpass';
+          roomLowpass.frequency.setValueAtTime(240, this.ctx.currentTime);
+
+          const roomHighpass = this.ctx.createBiquadFilter();
+          roomHighpass.type = 'highpass';
+          roomHighpass.frequency.setValueAtTime(48, this.ctx.currentTime);
+
+          this.roomGain = this.ctx.createGain();
+          this.roomGain.gain.setValueAtTime(state.roomToneOn ? 0.35 : 0, this.ctx.currentTime);
+
+          roomSource.connect(roomHighpass);
+          roomHighpass.connect(roomLowpass);
+          roomLowpass.connect(this.roomGain);
+          this.roomGain.connect(this.masterGain);
+          roomSource.start();
+
+          // 2. Soft Rain (Gentle filtered pink noise with subtle LFO)
+          const pinkBuffer = this.createPinkNoiseBuffer(5);
+          const rainSource = this.ctx.createBufferSource();
+          rainSource.buffer = pinkBuffer;
+          rainSource.loop = true;
+
+          const rainFilter = this.ctx.createBiquadFilter();
+          rainFilter.type = 'lowpass';
+          rainFilter.frequency.setValueAtTime(950, this.ctx.currentTime);
+
+          const rainHighpass = this.ctx.createBiquadFilter();
+          rainHighpass.type = 'highpass';
+          rainHighpass.frequency.setValueAtTime(180, this.ctx.currentTime);
+
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.setValueAtTime(state.rainOn ? 0.22 : 0, this.ctx.currentTime);
+
+          rainSource.connect(rainHighpass);
+          rainHighpass.connect(rainFilter);
+          rainFilter.connect(this.rainGain);
+          this.rainGain.connect(this.masterGain);
+          rainSource.start();
+        },
+
+        createBrownNoiseBuffer(seconds) {
+          const sampleRate = this.ctx.sampleRate;
+          const length = sampleRate * seconds;
+          const buffer = this.ctx.createBuffer(2, length, sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const data = buffer.getChannelData(ch);
+            let lastOut = 0;
+            for (let i = 0; i < length; i++) {
+              const white = Math.random() * 2 - 1;
+              data[i] = (lastOut + 0.02 * white) / 1.02;
+              lastOut = data[i];
+              data[i] *= 3.0;
+            }
+          }
+          return buffer;
+        },
+
+        createPinkNoiseBuffer(seconds) {
+          const sampleRate = this.ctx.sampleRate;
+          const length = sampleRate * seconds;
+          const buffer = this.ctx.createBuffer(2, length, sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const data = buffer.getChannelData(ch);
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < length; i++) {
+              const white = Math.random() * 2 - 1;
+              b0 = 0.99886 * b0 + white * 0.0555179;
+              b1 = 0.99332 * b1 + white * 0.0750759;
+              b2 = 0.96900 * b2 + white * 0.1538520;
+              b3 = 0.86650 * b3 + white * 0.3104856;
+              b4 = 0.55000 * b4 + white * 0.5329522;
+              b5 = -0.7616 * b5 - white * 0.0168980;
+              data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+              b6 = white * 0.115926;
+            }
+          }
+          return buffer;
+        },
+
+        // Synthesize a single soft muffled distant keyboard click
+        playSoftKeystroke() {
+          if (!this.ctx || !this.isRunning || !state.callActive || state.isDeafened) return;
+          const now = this.ctx.currentTime;
+
+          // Short muffled noise transient
+          const len = Math.floor(this.ctx.sampleRate * 0.016);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.exp(-i / (len * 0.28));
+            data[i] = (Math.random() * 2 - 1) * env;
+          }
+
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(620 + Math.random() * 340, now);
+          filter.Q.setValueAtTime(1.6, now);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.08 + Math.random() * 0.05, now);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          src.start(now);
+        },
+
+        scheduleTypingBurst() {
+          clearTimeout(this.typingTimeout);
+          if (!this.isRunning || !state.typingOn || !state.callActive) return;
+
+          // Wait 6 to 16 seconds between distant typing bursts
+          const delayMs = 6000 + Math.random() * 10000;
+          this.typingTimeout = setTimeout(() => {
+            if (!this.isRunning || !state.typingOn || !state.callActive) return;
+
+            const keys = 3 + Math.floor(Math.random() * 7);
+            let offset = 0;
+
+            // Flicker Ares's speaking ring gently during typing
+            if (!state.isDeafened) {
+              triggerAresSpeakingRing(keys * 150 + 350, true);
+            }
+
+            for (let i = 0; i < keys; i++) {
+              offset += 85 + Math.random() * 145;
+              setTimeout(() => this.playSoftKeystroke(), offset);
+            }
+
+            this.scheduleTypingBurst();
+          }, delayMs);
+        },
+
+        startAmbientRingPulse() {
+          clearInterval(this.ambientPulseInterval);
+          this.ambientPulseInterval = setInterval(() => {
+            if (!this.isRunning || !state.callActive || state.isDeafened) return;
+            if (!state.roomToneOn && !state.rainOn) return;
+            // Occasional subtle breathing green ring flicker
+            if (Math.random() < 0.38) {
+              triggerAresSpeakingRing(900 + Math.random() * 1200, false);
+            }
+          }, 3400);
+        },
+
+        async start() {
+          try {
+            this.init();
+            if (this.ctx.state === 'suspended') {
+              await this.ctx.resume();
+            }
+            this.isRunning = true;
+            state.audioEnabled = true;
+            this.updateGains(0.8);
+            this.scheduleTypingBurst();
+            this.startAmbientRingPulse();
+            updateAudioUI();
+          } catch (err) {
+            console.error('Audio start error:', err);
+          }
+        },
+
+        stop(fadeSec = 0.5) {
+          this.isRunning = false;
+          state.audioEnabled = false;
+          clearTimeout(this.typingTimeout);
+          clearInterval(this.ambientPulseInterval);
+          if (this.ctx && this.masterGain) {
+            const now = this.ctx.currentTime;
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setTargetAtTime(0, now, fadeSec / 3);
+          }
+          setAresRingState('idle');
+          updateAudioUI();
+        },
+
+        updateGains(rampSec = 0.25) {
+          if (!this.ctx || !this.masterGain) return;
+          const now = this.ctx.currentTime;
+          const effectiveMaster = (this.isRunning && state.callActive && !state.isDeafened) ? state.volume : 0;
+
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(effectiveMaster, now, rampSec / 3);
+
+          if (this.roomGain) {
+            this.roomGain.gain.setTargetAtTime(state.roomToneOn ? 0.35 : 0, now, 0.15);
+          }
+          if (this.rainGain) {
+            this.rainGain.gain.setTargetAtTime(state.rainOn ? 0.22 : 0, now, 0.15);
+          }
+        },
+      };
+
+      /* ---------------------------------------------------------
+         SPEAKING RING VISUALS
+         --------------------------------------------------------- */
+      let aresRingTimeout = null;
+      function setAresRingState(mode) {
+        els.aresAvatarRing.classList.remove('speaking-ring', 'speaking-ring-soft', 'speaking-ring-idle');
+        if (mode === 'active') {
+          els.aresAvatarRing.classList.add('speaking-ring');
+        } else if (mode === 'soft') {
+          els.aresAvatarRing.classList.add('speaking-ring-soft');
+        } else {
+          els.aresAvatarRing.classList.add('speaking-ring-idle');
+        }
+      }
+
+      function triggerAresSpeakingRing(durationMs, strong = false) {
+        clearTimeout(aresRingTimeout);
+        setAresRingState(strong ? 'active' : 'soft');
+        aresRingTimeout = setTimeout(() => {
+          setAresRingState('idle');
+        }, durationMs);
+      }
+
+      /* ---------------------------------------------------------
+         UI SYNC FUNCTIONS
+         --------------------------------------------------------- */
+      function formatTime(totalSeconds) {
+        const hrs = Math.floor(totalSeconds / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+        const mm = String(mins).padStart(2, '0');
+        const ss = String(secs).padStart(2, '0');
+        return hrs > 0 ? `${String(hrs).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+      }
+
+      function updateMuteDeafenUI() {
+        const effectivelyMuted = state.isMuted || state.isDeafened;
+
+        // Floating Call Bar: Mute button
+        if (effectivelyMuted) {
+          els.ctrlMuteBtn.className = 'w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white text-[#1e1f22] hover:bg-gray-200 flex items-center justify-center transition shadow-md';
+          els.ctrlMuteBtn.innerHTML = ICONS.micOff;
+        } else {
+          els.ctrlMuteBtn.className = 'w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-white flex items-center justify-center transition shadow-md';
+          els.ctrlMuteBtn.innerHTML = ICONS.micOn;
+        }
+
+        // Floating Call Bar: Deafen button
+        if (state.isDeafened) {
+          els.ctrlDeafenBtn.className = 'w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white text-[#1e1f22] hover:bg-gray-200 flex items-center justify-center transition shadow-md';
+          els.ctrlDeafenBtn.innerHTML = ICONS.deafenOn;
+        } else {
+          els.ctrlDeafenBtn.className = 'w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-discord-text hover:text-white flex items-center justify-center transition shadow-md';
+          els.ctrlDeafenBtn.innerHTML = ICONS.deafenOff;
+        }
+
+        // Sidebar buttons
+        els.sidebarMuteBtn.innerHTML = effectivelyMuted ? ICONS.micOff : ICONS.micOn;
+        els.sidebarMuteBtn.classList.toggle('text-discord-red', effectivelyMuted);
+        els.sidebarMuteBtn.classList.toggle('text-discord-muted', !effectivelyMuted);
+
+        els.sidebarDeafenBtn.innerHTML = state.isDeafened ? ICONS.deafenOn : ICONS.deafenOff;
+        els.sidebarDeafenBtn.classList.toggle('text-discord-red', state.isDeafened);
+        els.sidebarDeafenBtn.classList.toggle('text-discord-muted', !state.isDeafened);
+
+        // alim tile corner icon & ring
+        if (state.isDeafened) {
+          els.alimTileStatusBadge.classList.remove('hidden');
+          els.alimTileStatusBadge.innerHTML = ICONS.deafenOnSmall;
+          els.alimAvatarRing.classList.remove('speaking-ring-soft');
+          els.alimAvatarRing.classList.add('speaking-ring-idle');
+        } else if (state.isMuted) {
+          els.alimTileStatusBadge.classList.remove('hidden');
+          els.alimTileStatusBadge.innerHTML = ICONS.micOffSmall;
+          els.alimAvatarRing.classList.remove('speaking-ring-soft');
+          els.alimAvatarRing.classList.add('speaking-ring-idle');
+        } else {
+          els.alimTileStatusBadge.classList.add('hidden');
+          // Gentle green ring when alim unmutes
+          els.alimAvatarRing.classList.remove('speaking-ring-idle');
+          els.alimAvatarRing.classList.add('speaking-ring-soft');
+        }
+
+        AudioEngine.updateGains(0.2);
+      }
+
+      function updateAudioUI() {
+        if (state.audioEnabled && state.callActive) {
+          els.audioEnableBanner.classList.add('hidden');
+          els.audioActiveDot.classList.remove('hidden');
+          els.aresAmbientGlow.style.opacity = '1';
+          els.audioPowerBtn.textContent = 'Pause Call Audio';
+          els.audioPowerBtn.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-discord-hover hover:bg-discord-selected text-white transition';
+        } else {
+          els.audioActiveDot.classList.add('hidden');
+          els.aresAmbientGlow.style.opacity = '0';
+          els.audioPowerBtn.textContent = 'Start Call Audio';
+          els.audioPowerBtn.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-discord-green hover:bg-[#1d8b4a] text-white transition';
+        }
+      }
+
+      function updateNightDimUI() {
+        els.toggleNightDim.checked = state.isNightDim;
+        if (state.isNightDim) {
+          els.nightDimOverlay.style.opacity = '0.62';
+          els.quickBrightenBtn.classList.remove('hidden');
+          els.headerDimBtn.classList.add('text-indigo-300');
+        } else {
+          els.nightDimOverlay.style.opacity = '0';
+          els.quickBrightenBtn.classList.add('hidden');
+          els.headerDimBtn.classList.remove('text-indigo-300');
+        }
+      }
+
+      function updateStatusUI() {
+        const s = statuses[state.statusIndex];
+        els.alimStatusDot.className = `w-2.5 h-2.5 rounded-full ${s.badgeClass}`;
+        els.alimStatusLabel.textContent = s.name;
+      }
+
+      /* ---------------------------------------------------------
+         CALL TIMER & SLEEP TIMER LOOP (1-second tick)
+         --------------------------------------------------------- */
+      setInterval(() => {
+        if (state.callActive) {
+          state.callSeconds++;
+          els.callTimer.textContent = formatTime(state.callSeconds);
+        }
+
+        // Sleep timer countdown
+        if (state.sleepTimerRemaining > 0) {
+          state.sleepTimerRemaining--;
+          const formatted = formatTime(state.sleepTimerRemaining);
+          els.sleepTimerDisplay.textContent = formatted;
+          els.modalSleepStatus.textContent = `${formatted} left`;
+
+          // Smoothly fade audio during final 20 seconds
+          if (state.sleepTimerRemaining <= 20 && state.sleepTimerRemaining > 0 && AudioEngine.isRunning) {
+            const factor = state.sleepTimerRemaining / 20;
+            if (AudioEngine.ctx && AudioEngine.masterGain && !state.isDeafened) {
+              AudioEngine.masterGain.gain.setTargetAtTime(state.volume * factor, AudioEngine.ctx.currentTime, 0.3);
+            }
+          }
+
+          // Timer finished
+          if (state.sleepTimerRemaining === 0) {
+            AudioEngine.stop(1.2);
+            state.isNightDim = true;
+            updateNightDimUI();
+            els.sleepTimerBadge.classList.add('hidden');
+            els.sleepTimerBadge.classList.remove('flex');
+            els.modalSleepStatus.textContent = 'Finished';
+            highlightSleepTimerButton(0);
+            showToast('Sleep timer complete — audio faded out');
+          }
+        }
+      }, 1000);
+
+      /* ---------------------------------------------------------
+         DISCONNECT / REJOIN CALL
+         --------------------------------------------------------- */
+      function disconnectCall() {
+        state.callActive = false;
+        els.endedDurationText.textContent = formatTime(state.callSeconds);
+        els.callEndedOverlay.classList.remove('hidden');
+        els.voiceConnectedStrip.classList.add('hidden');
+        els.sidebarCallSubtext.textContent = 'Online';
+        els.sidebarCallSubtext.classList.remove('text-discord-green');
+        els.sidebarCallSubtext.classList.add('text-discord-muted');
+        els.sidebarCallIcon.classList.add('hidden');
+        els.callTimerPill.classList.add('opacity-40');
+        els.audioEnableBanner.classList.add('hidden');
+        AudioEngine.updateGains(0.3);
+        setAresRingState('idle');
+      }
+
+      function rejoinCall() {
+        state.callActive = true;
+        state.callSeconds = 0;
+        els.callTimer.textContent = '00:00';
+        els.callEndedOverlay.classList.add('hidden');
+        els.voiceConnectedStrip.classList.remove('hidden');
+        els.sidebarCallSubtext.textContent = 'In Voice Call';
+        els.sidebarCallSubtext.classList.add('text-discord-green');
+        els.sidebarCallSubtext.classList.remove('text-discord-muted');
+        els.sidebarCallIcon.classList.remove('hidden');
+        els.callTimerPill.classList.remove('opacity-40');
+        if (state.audioEnabled) {
+          AudioEngine.start();
+        } else {
+          els.audioEnableBanner.classList.remove('hidden');
+        }
+        showToast('Rejoined call with Ares');
+      }
+
+      /* ---------------------------------------------------------
+         FULLSCREEN CALL STAGE vs SPLIT VIEW
+         --------------------------------------------------------- */
+      function toggleFullscreenStage() {
+        state.isFullscreenStage = !state.isFullscreenStage;
+        if (state.isFullscreenStage) {
+          els.voiceStage.classList.remove('h-[56%]', 'sm:h-[58%]', 'border-b');
+          els.voiceStage.classList.add('h-full');
+          els.chatSection.classList.add('hidden');
+          els.fullscreenIconExpand.classList.add('hidden');
+          els.fullscreenIconCollapse.classList.remove('hidden');
+          els.fullscreenBtnLabel.textContent = 'Show Chat';
+        } else {
+          els.voiceStage.classList.remove('h-full');
+          els.voiceStage.classList.add('h-[56%]', 'sm:h-[58%]', 'border-b');
+          els.chatSection.classList.remove('hidden');
+          els.fullscreenIconExpand.classList.remove('hidden');
+          els.fullscreenIconCollapse.classList.add('hidden');
+          els.fullscreenBtnLabel.textContent = 'Focus Call';
+        }
+      }
+
+      /* ---------------------------------------------------------
+         MOBILE SIDEBAR DRAWER
+         --------------------------------------------------------- */
+      function openMobileSidebar() {
+        els.dmSidebar.classList.remove('-translate-x-full');
+        els.mobileBackdrop.classList.remove('hidden');
+      }
+      window.closeMobileSidebar = function () {
+        els.dmSidebar.classList.add('-translate-x-full');
+        els.mobileBackdrop.classList.add('hidden');
+      };
+
+      /* ---------------------------------------------------------
+         SLEEP MODAL & TIMER CONTROLS
+         --------------------------------------------------------- */
+      function openSleepModal() {
+        els.sleepAudioModal.classList.remove('hidden');
+      }
+      function closeSleepModal() {
+        els.sleepAudioModal.classList.add('hidden');
+      }
+
+      function highlightSleepTimerButton(mins) {
+        els.sleepTimerButtons.forEach((btn) => {
+          const isSelected = Number(btn.dataset.mins) === mins;
+          btn.className = isSelected
+            ? 'sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-blurple text-white transition'
+            : 'sleep-timer-opt py-1.5 rounded-lg text-xs font-medium bg-discord-panel hover:bg-discord-hover text-discord-text transition';
+        });
+      }
+
+      els.sleepTimerButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mins = Number(btn.dataset.mins);
+          highlightSleepTimerButton(mins);
+          state.sleepTimerTotal = mins * 60;
+          state.sleepTimerRemaining = mins * 60;
+
+          if (mins > 0) {
+            els.sleepTimerBadge.classList.remove('hidden');
+            els.sleepTimerBadge.classList.add('flex');
+            els.sleepTimerDisplay.textContent = formatTime(state.sleepTimerRemaining);
+            els.modalSleepStatus.textContent = `${mins}m set`;
+            if (!state.audioEnabled && state.callActive) {
+              AudioEngine.start();
+            }
+            showToast(`Sleep timer set for ${mins} minutes`);
+          } else {
+            els.sleepTimerBadge.classList.add('hidden');
+            els.sleepTimerBadge.classList.remove('flex');
+            els.modalSleepStatus.textContent = 'Off';
+            AudioEngine.updateGains(0.2);
+          }
+        });
+      });
+
+      /* ---------------------------------------------------------
+         DM CHAT MESSAGE SUBMISSION
+         --------------------------------------------------------- */
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[m]);
+      }
+
+      function appendUserMessage(text) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+        const msgRow = document.createElement('div');
+        msgRow.className = 'flex items-start gap-3.5 group hover:bg-[#2e3035]/60 -mx-4 px-4 py-1 transition-colors';
+        msgRow.innerHTML = `
+          <div class="w-10 h-10 rounded-full bg-discord-green flex items-center justify-center text-white shrink-0 mt-0.5">
+            <svg class="w-6 h-6 fill-current" viewBox="0 0 127.14 96.36">
+              <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline gap-2">
+              <span class="font-medium text-white text-[15px]">alim</span>
+              <span class="text-[11px] text-discord-muted">Today at ${timeStr}</span>
+            </div>
+            <p class="text-discord-text text-[15px] leading-snug mt-0.5 break-words">${escapeHtml(text)}</p>
+          </div>
+        `;
+        els.chatMessages.appendChild(msgRow);
+        els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      }
+
+      /* ---------------------------------------------------------
+         EVENT LISTENERS
+         --------------------------------------------------------- */
+      // Mobile sidebar
+      els.mobileMenuBtn.addEventListener('click', openMobileSidebar);
+      els.mobileBackdrop.addEventListener('click', window.closeMobileSidebar);
+
+      // Mute / Deafen toggles
+      function toggleMute() {
+        if (state.isDeafened) {
+          state.isDeafened = false;
+          state.isMuted = false;
+        } else {
+          state.isMuted = !state.isMuted;
+        }
+        updateMuteDeafenUI();
+      }
+
+      function toggleDeafen() {
+        state.isDeafened = !state.isDeafened;
+        updateMuteDeafenUI();
+      }
+
+      els.ctrlMuteBtn.addEventListener('click', toggleMute);
+      els.sidebarMuteBtn.addEventListener('click', toggleMute);
+      els.ctrlDeafenBtn.addEventListener('click', toggleDeafen);
+      els.sidebarDeafenBtn.addEventListener('click', toggleDeafen);
+
+      // Camera & Screen share subtle feedback
+      els.ctrlCameraBtn.addEventListener('click', () => showToast('Camera is turned off for sleep mode'));
+      els.ctrlScreenBtn.addEventListener('click', () => showToast('Screen share is paused'));
+
+      // Disconnect & Rejoin
+      els.ctrlDisconnectBtn.addEventListener('click', disconnectCall);
+      els.sidebarDisconnectBtn.addEventListener('click', disconnectCall);
+      els.rejoinCallBtn.addEventListener('click', rejoinCall);
+
+      // Fullscreen toggle
+      els.toggleFullscreenStageBtn.addEventListener('click', toggleFullscreenStage);
+
+      // User status cycle
+      els.userStatusBtn.addEventListener('click', () => {
+        state.statusIndex = (state.statusIndex + 1) % statuses.length;
+        updateStatusUI();
+        showToast(`Status set to ${statuses[state.statusIndex].name}`);
+      });
+
+      // Audio quick enable banner
+      els.enableAudioQuickBtn.addEventListener('click', () => {
+        AudioEngine.start();
+        showToast('Call audio enabled — sleep well');
+      });
+
+      // Sleep Audio Modal open/close
+      els.ctrlSleepAudioBtn.addEventListener('click', openSleepModal);
+      els.sidebarSettingsBtn.addEventListener('click', () => {
+        window.closeMobileSidebar();
+        openSleepModal();
+      });
+      els.closeSleepModalBtn.addEventListener('click', closeSleepModal);
+      els.doneSleepModalBtn.addEventListener('click', closeSleepModal);
+      els.sleepAudioModal.addEventListener('click', (e) => {
+        if (e.target === els.sleepAudioModal) closeSleepModal();
+      });
+
+      // Audio layer checkboxes
+      els.toggleRoomTone.addEventListener('change', (e) => {
+        state.roomToneOn = e.target.checked;
+        if (!state.audioEnabled && state.roomToneOn) AudioEngine.start();
+        else AudioEngine.updateGains(0.2);
+      });
+
+      els.toggleRain.addEventListener('change', (e) => {
+        state.rainOn = e.target.checked;
+        if (!state.audioEnabled && state.rainOn) AudioEngine.start();
+        else AudioEngine.updateGains(0.2);
+      });
+
+      els.toggleTyping.addEventListener('change', (e) => {
+        state.typingOn = e.target.checked;
+        if (state.typingOn) {
+          if (!state.audioEnabled) AudioEngine.start();
+          else AudioEngine.scheduleTypingBurst();
+        }
+      });
+
+      // Master volume slider
+      els.masterVolumeSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.volume = val / 100;
+        els.volumeValueLabel.textContent = `${val}%`;
+        AudioEngine.updateGains(0.1);
+      });
+
+      // Start/Pause Audio button inside modal
+      els.audioPowerBtn.addEventListener('click', () => {
+        if (state.audioEnabled) {
+          AudioEngine.stop(0.4);
+        } else {
+          AudioEngine.start();
+        }
+      });
+
+      // Night Mode Dim toggles
+      function toggleNightDim() {
+        state.isNightDim = !state.isNightDim;
+        updateNightDimUI();
+      }
+      els.toggleNightDim.addEventListener('change', (e) => {
+        state.isNightDim = e.target.checked;
+        updateNightDimUI();
+      });
+      els.headerDimBtn.addEventListener('click', toggleNightDim);
+      els.quickBrightenBtn.addEventListener('click', () => {
+        state.isNightDim = false;
+        updateNightDimUI();
+      });
+
+      // Chat form submission
+      els.chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = els.chatInput.value.trim();
+        if (!text) return;
+        appendUserMessage(text);
+        els.chatInput.value = '';
+      });
+
+      /* ---------------------------------------------------------
+         INITIALIZE UI
+         --------------------------------------------------------- */
+      updateMuteDeafenUI();
+      updateStatusUI();
+      updateAudioUI();
+      updateNightDimUI();
+    })();
+  </script>
+</body>
+</html>
