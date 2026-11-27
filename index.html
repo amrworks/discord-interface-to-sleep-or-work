@@ -939,7 +939,7 @@
           roomHighpass.frequency.setValueAtTime(48, this.ctx.currentTime);
 
           this.roomGain = this.ctx.createGain();
-          this.roomGain.gain.setValueAtTime(state.roomToneOn ? 0.35 : 0, this.ctx.currentTime);
+          this.roomGain.gain.setValueAtTime(state.roomToneOn ? 1.2 : 0, this.ctx.currentTime);
 
           roomSource.connect(roomHighpass);
           roomHighpass.connect(roomLowpass);
@@ -962,7 +962,7 @@
           rainHighpass.frequency.setValueAtTime(180, this.ctx.currentTime);
 
           this.rainGain = this.ctx.createGain();
-          this.rainGain.gain.setValueAtTime(state.rainOn ? 0.22 : 0, this.ctx.currentTime);
+          this.rainGain.gain.setValueAtTime(state.rainOn ? 0.9 : 0, this.ctx.currentTime);
 
           rainSource.connect(rainHighpass);
           rainHighpass.connect(rainFilter);
@@ -1033,7 +1033,7 @@
           filter.Q.setValueAtTime(1.6, now);
 
           const gain = this.ctx.createGain();
-          gain.gain.setValueAtTime(0.08 + Math.random() * 0.05, now);
+          gain.gain.setValueAtTime(0.20 + Math.random() * 0.10, now);
 
           src.connect(filter);
           filter.connect(gain);
@@ -1119,10 +1119,10 @@
           this.masterGain.gain.setTargetAtTime(effectiveMaster, now, rampSec / 3);
 
           if (this.roomGain) {
-            this.roomGain.gain.setTargetAtTime(state.roomToneOn ? 0.35 : 0, now, 0.15);
+            this.roomGain.gain.setTargetAtTime(state.roomToneOn ? 1.2 : 0, now, 0.15);
           }
           if (this.rainGain) {
-            this.rainGain.gain.setTargetAtTime(state.rainOn ? 0.22 : 0, now, 0.15);
+            this.rainGain.gain.setTargetAtTime(state.rainOn ? 0.9 : 0, now, 0.15);
           }
         },
       };
